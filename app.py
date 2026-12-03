@@ -145,6 +145,11 @@ if uploaded_file is not None:
         for meal in selected_meals:
             if meal not in df_pivot.columns:
                 df_pivot[meal] = 0
+
+        # --- AUTOMATISCHE GROEPSDETECTIE (> 18 PERSONEN ONDER DEZELFDE NAAM) ---
+        boeker_clean_series = df_pivot['Boeker'].astype(str).str.strip().str.lower()
+        boeker_totals = df_pivot[boeker_clean_series != ''].groupby(boeker_clean_series)['Guests'].sum()
+        large_group_boekers = set(boeker_totals[boeker_totals > 18].index)
                 
         # --- BEPAAL OF KINDER-KOLOM NODIG IS ---
         show_kind_11 = df_pivot['Kind -11'].sum() > 0
@@ -249,12 +254,14 @@ if uploaded_file is not None:
                 excel_row = ws.max_row
                 
                 prijscode_val = str(row[prijscode_idx - 1]).lower()
-                boeker_val = str(row[2]).lower()
+                boeker_val = str(row[2]).strip().lower()
                 
-                is_group = (r_idx > 1 and "groep" in prijscode_val)
                 is_laborem = (r_idx > 1 and ("laborem" in boeker_val or "laborem" in prijscode_val))
                 is_katholiek = (r_idx > 1 and ("katholiek onderwijs" in boeker_val or "katholiek onderwijs" in prijscode_val))
-                is_darts = (r_idx > 1 and "darts" in prijscode_val)
+                is_darts = (r_idx > 1 and ("darts" in boeker_val or "darts" in prijscode_val))
+                is_majestic = (r_idx > 1 and ("majestic" in boeker_val or "majestic" in prijscode_val))
+                is_large_group = (r_idx > 1 and boeker_val != '' and boeker_val in large_group_boekers)
+                is_group = (r_idx > 1 and ("groep" in prijscode_val or is_majestic or is_large_group))
                 
                 if r_idx == 1:
                     current_fill = header_fill
@@ -354,12 +361,21 @@ if uploaded_file is not None:
         ws_groepen.page_margins.footer = 0.3
         
         def add_group_summary_to_sheet(ws, title, df_subset, start_row):
-            df_groups = df_subset[df_subset['Prijscode'].astype(str).str.lower().str.contains('groep') | 
-                                  df_subset['Boeker'].astype(str).str.lower().str.contains('laborem') |
-                                  df_subset['Prijscode'].astype(str).str.lower().str.contains('laborem') |
-                                  df_subset['Boeker'].astype(str).str.lower().str.contains('katholiek onderwijs') |
-                                  df_subset['Prijscode'].astype(str).str.lower().str.contains('katholiek onderwijs') |
-                                  df_subset['Prijscode'].astype(str).str.lower().str.contains('darts')]
+            prijscode_lower = df_subset['Prijscode'].astype(str).str.lower()
+            boeker_lower = df_subset['Boeker'].astype(str).str.strip().str.lower()
+            
+            df_groups = df_subset[
+                prijscode_lower.str.contains('groep') | 
+                boeker_lower.str.contains('laborem') |
+                prijscode_lower.str.contains('laborem') |
+                boeker_lower.str.contains('katholiek onderwijs') |
+                prijscode_lower.str.contains('katholiek onderwijs') |
+                boeker_lower.str.contains('darts') |
+                prijscode_lower.str.contains('darts') |
+                boeker_lower.str.contains('majestic') |
+                prijscode_lower.str.contains('majestic') |
+                ((boeker_lower != '') & (boeker_lower.isin(large_group_boekers)))
+            ].copy()
             
             if df_groups.empty:
                 ws.cell(row=start_row, column=1, value=f"{title} - GEEN GROEPEN").font = Font(bold=True, size=12)
@@ -367,7 +383,6 @@ if uploaded_file is not None:
             
             ws.cell(row=start_row, column=1, value=title).font = Font(bold=True, size=12)
             
-            # Boekers bijhouden per speciaal type zodat de rij in Groepen Overzicht dezelfde kleur krijgt
             laborem_boekers = set(df_groups[df_groups['Prijscode'].astype(str).str.lower().str.contains('laborem')]['Boeker'].astype(str))
             katholiek_boekers = set(df_groups[df_groups['Prijscode'].astype(str).str.lower().str.contains('katholiek onderwijs')]['Boeker'].astype(str))
             darts_boekers = set(df_groups[df_groups['Prijscode'].astype(str).str.lower().str.contains('darts')]['Boeker'].astype(str))
