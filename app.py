@@ -205,13 +205,14 @@ if uploaded_file is not None:
         laborem_fill = PatternFill(start_color="E2EFDA", end_color="E2EFDA", fill_type="solid")   # Lichtgroen
         katholiek_fill = PatternFill(start_color="FCE4D6", end_color="FCE4D6", fill_type="solid") # Lichtoranje
         darts_fill = PatternFill(start_color="FFF2CC", end_color="FFF2CC", fill_type="solid")     # Geel voor Darts
-        walkon_fill = PatternFill(start_color="D9C2F0", end_color="D9C2F0", fill_type="solid")    # Paars voor Walkon
+        walkon_fill = PatternFill(start_color="D9C2F0", end_color="D9C2F0", fill_type="solid")    # Paars voor Walkon / Walk on Oostende
         allergy_fill = PatternFill(start_color="FFFF99", end_color="FFFF99", fill_type="solid") 
         total_font = Font(bold=True)
         total_fill = PatternFill(start_color="DCE6F1", end_color="DCE6F1", fill_type="solid")
         thin_border = Border(left=Side(style='thin'), right=Side(style='thin'), top=Side(style='thin'), bottom=Side(style='thin'))
         
         allergy_keywords = ['allerg', 'gluten', 'lactose', 'vegan', 'vege', 'dieet', 'intoleran', 'halal', 'noten', 'pinda', 'zonder', 'vrij']
+        walkon_pattern = r'walk[\s-]*on'
 
         def format_sheet(ws, df_subset, sheet_title, is_first_sheet=False):
             ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
@@ -261,7 +262,7 @@ if uploaded_file is not None:
                 is_laborem = (r_idx > 1 and ("laborem" in boeker_val or "laborem" in prijscode_val))
                 is_katholiek = (r_idx > 1 and ("katholiek onderwijs" in boeker_val or "katholiek onderwijs" in prijscode_val))
                 is_darts = (r_idx > 1 and ("darts" in boeker_val or "darts" in prijscode_val))
-                is_walkon = (r_idx > 1 and "walkon" in prijscode_val)
+                is_walkon = (r_idx > 1 and bool(re.search(walkon_pattern, prijscode_val)))
                 is_majestic = (r_idx > 1 and ("majestic" in boeker_val or "majestic" in prijscode_val))
                 is_large_group = (r_idx > 1 and boeker_val != '' and boeker_val in large_group_boekers)
                 is_group = (r_idx > 1 and (has_groep_in_prijscode or is_majestic or is_large_group))
@@ -372,16 +373,16 @@ if uploaded_file is not None:
             boeker_lower = df_subset['Boeker'].astype(str).str.strip().str.lower()
             
             df_groups = df_subset[
-                prijscode_lower.str.contains('groep') | 
-                boeker_lower.str.contains('laborem') |
-                prijscode_lower.str.contains('laborem') |
-                boeker_lower.str.contains('katholiek onderwijs') |
-                prijscode_lower.str.contains('katholiek onderwijs') |
-                boeker_lower.str.contains('darts') |
-                prijscode_lower.str.contains('darts') |
-                boeker_lower.str.contains('majestic') |
-                prijscode_lower.str.contains('majestic') |
-                prijscode_lower.str.contains('walkon') |
+                prijscode_lower.str.contains('groep', na=False) | 
+                boeker_lower.str.contains('laborem', na=False) |
+                prijscode_lower.str.contains('laborem', na=False) |
+                boeker_lower.str.contains('katholiek onderwijs', na=False) |
+                prijscode_lower.str.contains('katholiek onderwijs', na=False) |
+                boeker_lower.str.contains('darts', na=False) |
+                prijscode_lower.str.contains('darts', na=False) |
+                boeker_lower.str.contains('majestic', na=False) |
+                prijscode_lower.str.contains('majestic', na=False) |
+                prijscode_lower.str.contains(walkon_pattern, regex=True, na=False) |
                 ((boeker_lower != '') & (boeker_lower.isin(large_group_boekers)))
             ].copy()
             
@@ -393,11 +394,11 @@ if uploaded_file is not None:
             
             df_groups_prijs_lower = df_groups['Prijscode'].astype(str).str.lower()
             
-            groep_boekers = set(df_groups[df_groups_prijs_lower.str.contains('groep')]['Boeker'].astype(str))
-            laborem_boekers = set(df_groups[df_groups_prijs_lower.str.contains('laborem')]['Boeker'].astype(str))
-            katholiek_boekers = set(df_groups[df_groups_prijs_lower.str.contains('katholiek onderwijs')]['Boeker'].astype(str))
-            darts_boekers = set(df_groups[df_groups_prijs_lower.str.contains('darts')]['Boeker'].astype(str))
-            walkon_boekers = set(df_groups[df_groups_prijs_lower.str.contains('walkon')]['Boeker'].astype(str))
+            groep_boekers = set(df_groups[df_groups_prijs_lower.str.contains('groep', na=False)]['Boeker'].astype(str))
+            laborem_boekers = set(df_groups[df_groups_prijs_lower.str.contains('laborem', na=False)]['Boeker'].astype(str))
+            katholiek_boekers = set(df_groups[df_groups_prijs_lower.str.contains('katholiek onderwijs', na=False)]['Boeker'].astype(str))
+            darts_boekers = set(df_groups[df_groups_prijs_lower.str.contains('darts', na=False)]['Boeker'].astype(str))
+            walkon_boekers = set(df_groups[df_groups_prijs_lower.str.contains(walkon_pattern, regex=True, na=False)]['Boeker'].astype(str))
             
             headers = ["Boeker", "Pension", "Guests"] + selected_meals + kind_cols
             for col_num, header_title in enumerate(headers, 1):
