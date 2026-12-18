@@ -255,19 +255,21 @@ if uploaded_file is not None:
                 excel_row = ws.max_row
                 
                 prijscode_val = str(row[prijscode_idx - 1]).lower()
-                mp_code_val = str(row[mp_code_idx - 1]).lower() if has_mp_code else ""
                 boeker_val = str(row[2]).strip().lower()
                 
+                has_groep_in_prijscode = (r_idx > 1 and "groep" in prijscode_val)
                 is_laborem = (r_idx > 1 and ("laborem" in boeker_val or "laborem" in prijscode_val))
                 is_katholiek = (r_idx > 1 and ("katholiek onderwijs" in boeker_val or "katholiek onderwijs" in prijscode_val))
                 is_darts = (r_idx > 1 and ("darts" in boeker_val or "darts" in prijscode_val))
-                is_walkon = (r_idx > 1 and ("walkon" in prijscode_val or "walkon" in mp_code_val))
+                is_walkon = (r_idx > 1 and "walkon" in prijscode_val)
                 is_majestic = (r_idx > 1 and ("majestic" in boeker_val or "majestic" in prijscode_val))
                 is_large_group = (r_idx > 1 and boeker_val != '' and boeker_val in large_group_boekers)
-                is_group = (r_idx > 1 and ("groep" in prijscode_val or is_majestic or is_large_group))
+                is_group = (r_idx > 1 and (has_groep_in_prijscode or is_majestic or is_large_group))
                 
                 if r_idx == 1:
                     current_fill = header_fill
+                elif has_groep_in_prijscode:
+                    current_fill = pink_fill
                 elif is_laborem:
                     current_fill = laborem_fill
                 elif is_katholiek:
@@ -367,7 +369,6 @@ if uploaded_file is not None:
         
         def add_group_summary_to_sheet(ws, title, df_subset, start_row):
             prijscode_lower = df_subset['Prijscode'].astype(str).str.lower()
-            mp_code_lower = df_subset['MP Code'].astype(str).str.lower() if has_mp_code else pd.Series('', index=df_subset.index)
             boeker_lower = df_subset['Boeker'].astype(str).str.strip().str.lower()
             
             df_groups = df_subset[
@@ -381,7 +382,6 @@ if uploaded_file is not None:
                 boeker_lower.str.contains('majestic') |
                 prijscode_lower.str.contains('majestic') |
                 prijscode_lower.str.contains('walkon') |
-                mp_code_lower.str.contains('walkon') |
                 ((boeker_lower != '') & (boeker_lower.isin(large_group_boekers)))
             ].copy()
             
@@ -392,12 +392,12 @@ if uploaded_file is not None:
             ws.cell(row=start_row, column=1, value=title).font = Font(bold=True, size=12)
             
             df_groups_prijs_lower = df_groups['Prijscode'].astype(str).str.lower()
-            df_groups_mp_lower = df_groups['MP Code'].astype(str).str.lower() if has_mp_code else pd.Series('', index=df_groups.index)
             
+            groep_boekers = set(df_groups[df_groups_prijs_lower.str.contains('groep')]['Boeker'].astype(str))
             laborem_boekers = set(df_groups[df_groups_prijs_lower.str.contains('laborem')]['Boeker'].astype(str))
             katholiek_boekers = set(df_groups[df_groups_prijs_lower.str.contains('katholiek onderwijs')]['Boeker'].astype(str))
             darts_boekers = set(df_groups[df_groups_prijs_lower.str.contains('darts')]['Boeker'].astype(str))
-            walkon_boekers = set(df_groups[df_groups_prijs_lower.str.contains('walkon') | df_groups_mp_lower.str.contains('walkon')]['Boeker'].astype(str))
+            walkon_boekers = set(df_groups[df_groups_prijs_lower.str.contains('walkon')]['Boeker'].astype(str))
             
             headers = ["Boeker", "Pension", "Guests"] + selected_meals + kind_cols
             for col_num, header_title in enumerate(headers, 1):
@@ -415,12 +415,15 @@ if uploaded_file is not None:
             r = start_row + 2
             for idx, grp_row in group_summary.iterrows():
                 boeker_naam = str(grp_row['Boeker'])
+                is_groep_grp = boeker_naam in groep_boekers
                 is_laborem_grp = "laborem" in boeker_naam.lower() or boeker_naam in laborem_boekers
                 is_katholiek_grp = "katholiek onderwijs" in boeker_naam.lower() or boeker_naam in katholiek_boekers
                 is_darts_grp = "darts" in boeker_naam.lower() or boeker_naam in darts_boekers
                 is_walkon_grp = boeker_naam in walkon_boekers
                 
-                if is_laborem_grp:
+                if is_groep_grp:
+                    row_fill = zebra_fill_1 if idx % 2 == 0 else zebra_fill_2
+                elif is_laborem_grp:
                     row_fill = laborem_fill
                 elif is_katholiek_grp:
                     row_fill = katholiek_fill
