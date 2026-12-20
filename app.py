@@ -482,16 +482,16 @@ if uploaded_file is not None:
         naar_plado_col = last_group_col + 2
         naar_buffet_col = last_group_col + 3
 
-        kamers_naar_plado = sorted(
-            int(k) for k in df_1300[
-                df_1300['Notities (gast)'].astype(str).str.lower().str.contains(plado_pattern, regex=True, na=False)
-            ]['Kamer'].unique()
-        )
-        kamers_naar_buffet = sorted(
-            int(k) for k in df_other[
-                df_other['Notities (gast)'].astype(str).str.lower().str.contains(buffet_pattern, regex=True, na=False)
-            ]['Kamer'].unique()
-        )
+        df_naar_plado = df_1300[
+            df_1300['Notities (gast)'].astype(str).str.lower().str.contains(plado_pattern, regex=True, na=False)
+        ].groupby('Kamer', as_index=False)['Guests'].sum().sort_values('Kamer')
+
+        df_naar_buffet = df_other[
+            df_other['Notities (gast)'].astype(str).str.lower().str.contains(buffet_pattern, regex=True, na=False)
+        ].groupby('Kamer', as_index=False)['Guests'].sum().sort_values('Kamer')
+
+        kamers_naar_plado = [(int(row['Kamer']), int(row['Guests'])) for _, row in df_naar_plado.iterrows()]
+        kamers_naar_buffet = [(int(row['Kamer']), int(row['Guests'])) for _, row in df_naar_buffet.iterrows()]
 
         wissel_title = ws_groepen.cell(row=1, column=naar_plado_col, value="ZAALWISSELS (NOTITIES)")
         ws_groepen.merge_cells(start_row=1, start_column=naar_plado_col, end_row=1, end_column=naar_buffet_col)
@@ -510,21 +510,32 @@ if uploaded_file is not None:
             row_num = 3 + i
             row_fill = zebra_fill_1 if i % 2 == 0 else zebra_fill_2
 
-            val_plado = kamers_naar_plado[i] if i < len(kamers_naar_plado) else ("Geen" if i == 0 and not kamers_naar_plado else "")
+            if i < len(kamers_naar_plado):
+                kamer, pers = kamers_naar_plado[i]
+                val_plado = f"{kamer} ({pers} pers.)"
+            else:
+                val_plado = "Geen" if i == 0 and not kamers_naar_plado else ""
             c_plado = ws_groepen.cell(row=row_num, column=naar_plado_col, value=val_plado)
             c_plado.fill = row_fill
             c_plado.border = thin_border
             c_plado.alignment = Alignment(horizontal='center', vertical='center')
 
-            val_buffet = kamers_naar_buffet[i] if i < len(kamers_naar_buffet) else ("Geen" if i == 0 and not kamers_naar_buffet else "")
+            if i < len(kamers_naar_buffet):
+                kamer, pers = kamers_naar_buffet[i]
+                val_buffet = f"{kamer} ({pers} pers.)"
+            else:
+                val_buffet = "Geen" if i == 0 and not kamers_naar_buffet else ""
             c_buffet = ws_groepen.cell(row=row_num, column=naar_buffet_col, value=val_buffet)
             c_buffet.fill = row_fill
             c_buffet.border = thin_border
             c_buffet.alignment = Alignment(horizontal='center', vertical='center')
 
         wissel_total_row = 3 + max_wissel_rows
-        for col_num, count in [(naar_plado_col, len(kamers_naar_plado)), (naar_buffet_col, len(kamers_naar_buffet))]:
-            c_tot = ws_groepen.cell(row=wissel_total_row, column=col_num, value=f"Totaal: {count} kamer(s)")
+        for col_num, items in [(naar_plado_col, kamers_naar_plado), (naar_buffet_col, kamers_naar_buffet)]:
+            aantal_kamers = len(items)
+            totaal_pers = sum(pers for _, pers in items)
+            kamer_label = "kamer" if aantal_kamers == 1 else "kamers"
+            c_tot = ws_groepen.cell(row=wissel_total_row, column=col_num, value=f"Totaal: {aantal_kamers} {kamer_label} ({totaal_pers} pers.)")
             c_tot.font = total_font
             c_tot.fill = total_fill
             c_tot.border = thin_border
@@ -535,8 +546,8 @@ if uploaded_file is not None:
         for i in range(1 + len(selected_meals) + len(kind_cols)):
             ws_groepen.column_dimensions[get_column_letter(3 + i)].width = 12
         ws_groepen.column_dimensions[get_column_letter(spacer_col)].width = 4
-        ws_groepen.column_dimensions[get_column_letter(naar_plado_col)].width = 24
-        ws_groepen.column_dimensions[get_column_letter(naar_buffet_col)].width = 27
+        ws_groepen.column_dimensions[get_column_letter(naar_plado_col)].width = 30
+        ws_groepen.column_dimensions[get_column_letter(naar_buffet_col)].width = 30
 
         output = io.BytesIO()
         wb.save(output)
